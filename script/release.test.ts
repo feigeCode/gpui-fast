@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { adaptToReleasedWgpu, dependency } from "./prepare-release";
+import { adaptToReleasedWgpu, dependency, prepare } from "./prepare-release";
 import { validate } from "./publish-release";
 import { fastName, readConfig, readToml } from "./release-common";
 
@@ -96,6 +96,19 @@ test("gpui_wgpu is adapted to the registry wgpu, and unknown queue setup is refu
   expect(adaptToReleasedWgpu("!format.has_srgb_suffix()")).toBe("!format.is_srgb()");
   expect(() => adaptToReleasedWgpu(descriptor.replace("::default()", " { label: None }")))
     .toThrow("queue configuration changed");
+});
+
+test("nested compat shims forward to the fast leaf package", () => {
+  const root = mkdtempSync(resolve(tmpdir(), "gpui-fast-compat-"));
+  try {
+    prepare(config, "0.1.20", root);
+    const shim = readToml(resolve(root, "gpui-pre-derive-refineable/Cargo.toml"));
+    expect(shim.dependencies.gpui_fast.package).toBe("gpui-fast-derive-refineable");
+    const leaf = readToml(resolve(root, "refineable/derive_refineable/Cargo.toml"));
+    expect(leaf.package.name).toBe("gpui-fast-derive-refineable");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("Cargo can update only gpui-fast while its platform remains locked", () => {

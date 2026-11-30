@@ -130,7 +130,14 @@ export function prepare(config: ReleaseConfig, version: string, dest = DEST): vo
     const source = resolve(ROOT, "crates", name);
     const target = resolve(dest, name);
     const leaf = name.split("/").pop()!; // subdir crates publish under their leaf name
-    cpSync(source, target, { recursive: true });
+    // A published child crate must be generated independently of its parent;
+    // copying the parent afterwards must not restore the child's source manifest.
+    const nested = config.crates.filter(other => other.startsWith(name + "/"))
+      .map(other => resolve(ROOT, "crates", other));
+    cpSync(source, target, {
+      recursive: true,
+      filter: path => !nested.some(child => path === child || path.startsWith(child + sep)),
+    });
     const manifest = readToml(resolve(source, "Cargo.toml"));
     const pkg = manifest.package;
     Object.assign(pkg, {
@@ -253,9 +260,7 @@ export function prepare(config: ReleaseConfig, version: string, dest = DEST): vo
     const target = resolve(dest, name);
     mkdirSync(target, { recursive: true });
     const leafName = spec.forwards.split("/").pop()!;
-    const fastPackage = spec.forwards.includes("/")
-      ? leafName.replaceAll("_", "-")
-      : fastName(spec.forwards);
+    const fastPackage = fastName(leafName);
     // `default` only forwards when the target crate has a default feature to
     // receive it (leaf crates like gpui_util have no feature table at all).
     const featureTable: Record<string, string[]> = { ...spec.features };
