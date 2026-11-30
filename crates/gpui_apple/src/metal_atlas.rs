@@ -1055,7 +1055,11 @@ mod tests {
         let command_queue = device.newCommandQueue()?;
         let supports_shared_storage =
             cfg!(target_os = "ios") || device.supportsFamily(MTLGPUFamily::Apple1);
-        Some(MetalAtlas::new(device, command_queue, supports_shared_storage))
+        Some(MetalAtlas::new(
+            device,
+            command_queue,
+            supports_shared_storage,
+        ))
     }
 
     fn make_dynamic_texture_key(texture_id: usize) -> AtlasKey {

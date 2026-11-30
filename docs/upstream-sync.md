@@ -56,28 +56,29 @@ only hold the hooks that call into it.
    from `gpui.rs` one item at a time:
    `#[cfg(any(test, feature = "test-support"))] pub use fast::stats::LayoutStats;`.
 
-   The one deliberate exception is `fast::dynamic_textures` (longbridge/gpui-fast#86):
-   content that changes every frame — video, remote desktop — needs an app-visible
-   mutable texture, and upstream offers nothing of the kind; without one, each
-   frame reallocates atlas tiles and invalidates the glyphs sharing them. The
-   surface stays at the minimum that makes the feature usable: the opaque
-   `DynamicTexture` handle and `DynamicTextureId`, the `DynamicTexturePlatform`
-   trait and its installer (the seam the platform crates implement), five
-   `Window` methods, and `DynamicTexture::new_gpu`, `id` and `remove` for
-   renderer crates. The wgpu crate adds an
-   owning GPU texture type and its context constructor under the same
-   `fast::dynamic_textures` exception. Everything else is `pub(crate)`, and the
-   module adds no rendering behavior an app could observe without calling the
-   new methods.
-   A second exception is `WebPlatform::wgpu_context()` (in
-   `gpui_web::fast::wgpu_context`, longbridge/gpui-fast#102): a browser page has
-   no window composition, so a wgpu-rendered element there can only reach the
-   screen by drawing during `paint` into a `WgpuDynamicTexture` allocated from
-   the context that draws the window. `WebPlatform` kept that context private,
-   which left the feature unreachable to an application that does not replace
-   the platform.
-   The addition is one accessor returning a clone of the `Rc` it already
-   holds, and nothing else about the web platform becomes public.
+   The deliberate exception on `feat/dynamic-texture-0.1.14` is the fork's
+   atlas-backed dynamic texture API: `DynamicTexture::new(size)`,
+   `DynamicTextureId`, `DynamicTextureParams`, and the `Window` methods
+   `update_dynamic_texture`, `paint_dynamic_texture` and
+   `drop_dynamic_texture`. Content that changes every frame — video, remote
+   desktop — reuses the texture associated with the `Arc<DynamicTexture>`
+   instead of reallocating atlas tiles and invalidating the glyphs sharing them.
+   Upstream's later external-texture `DynamicTexture::new_gpu` implementation
+   uses different IDs, ownership and `Window` method signatures; it is not a
+   drop-in replacement and must not displace this established API in a sync.
+   The backend atlas implementations retain their upload and lifetime handling,
+   including device-loss cleanup, while their hooks are updated for upstream
+   renderer changes. Web `wgpu_context` accessors tied only to upstream's
+   external-texture implementation are not part of this branch's public API.
+   A fourth exception is `Window::surface_clip` (in `fast::layers::paint`):
+   while a scroll layer's content is painted, the content mask also covers
+   the overscan around the viewport, which only gpui-fast paints. An element
+   placing a native or external GPU surface, such as gpui-webview's, clips it
+   to what shows instead, or the surface shows outside its scroll container
+   for that frame (longbridge/gpui-kit#4057). The addition is one method: the
+   content mask within the viewport of the layer being painted, as hitboxes
+   are clipped (`fast::layers::input::hitbox_mask`), and the content mask
+   outside one. Only elements that call it are clipped.
 6. **New files only inside `fast/`, or in our own crates** such as
    `crates/gpui_perf` (benchmarks, examples and the frame-measuring app) and
    `compat/` (the `gpui-pre-*` stand-ins GPUI Kit applications patch in).
@@ -148,6 +149,17 @@ few places where gpui-fast's differs from upstream's are listed here. Each is
 forced by what `fast/` keeps; anything not listed here is upstream's API
 unchanged, and a new entry needs as good a reason.
 
+- `gpui` exports `app_is_borrowed` (`#[doc(hidden)]`), for `gpui_windows`:
+  synchronous OS calls that pump the message queue while the app is
+  borrowed (WebView2 creation, `Command::spawn`) can dispatch `WM_GPUI_*`
+  messages re-entrantly, and handling them panics on a second
+  `AppCell::borrow_mut`. `gpui_windows` instead queues the ones whose
+  handlers call into the app and handles them, oldest first, once the
+  borrow is released: from its own message loop, before the next
+  `WM_GPUI_*` message, and from a timer on the platform window, which
+  also fires inside OS modal loops. `app_is_borrowed` lives in `fast::app_borrow`, which also records the running app's
+  `AppCell` per thread from `Application::run`/`run_embedded`.
+
 - `ViewElement`'s `Element::RequestLayoutState` and `PrepaintState` are
   `fast::retained::ViewLayoutState` and `ViewPrepaintState`, opaque types, in
   place of `Option<AnyElement>`. `ViewElement` is `#[doc(hidden)]`, and the
@@ -167,7 +179,7 @@ unchanged, and a new entry needs as good a reason.
 - `crates/gpui/Cargo.toml` names this repository and sets `publish = false`.
 - Window composition, the API of
   [zed#62379](https://github.com/zed-industries/zed/pull/62379), which
-  upstream has not merged yet: native views drawn between a window's GPUI
+  upstream closed without merging: native views drawn between a window's GPUI
   content and its overlays. `gpui` exports `WindowComposition`,
   `WindowCompositionSurface`, `CompositionSurfaceId`,
   `CompositionSurfaceKind`, `PlatformSurfaceAttachment`,
@@ -181,8 +193,13 @@ unchanged, and a new entry needs as good a reason.
   `with_composition_surface`; `gpui_apple` exports `new_overlay_renderer`
 for `gpui_macos`, `WgpuRenderer` gains `new_sharing_atlas` and
 `replace_surface_sharing_context` for `gpui_linux`, and `Background` gains
-`is_opaque` so `gpui_linux` cuts only opaque content out of native surfaces. It all lives in `fast::composition`, so when
-  upstream merges its version, the sync replaces ours with it. Two things
+`is_opaque` so `gpui_linux` cuts only opaque content out of native surfaces. It all lives in `fast::composition`.
+  Upstream instead merged a different, macOS-only API,
+  [zed#67311](https://github.com/zed-industries/zed/pull/67311) `NativeView`
+  (primitives composited into the scene by the Metal renderer). The two
+  coexist: syncs keep upstream's `NativeView` as it is and keep
+  `fast::composition`, which covers macOS, Windows, X11 and Wayland and which
+  gpui-kit's webview and NSH depend on. Neither replaces the other. Two things
   behave differently from the pull request: a retained view drawn again from
   last frame keeps the surface switches it made, and `with_composition_surface`
   inside a scroll layer paints where the layer does. A window that composes
@@ -212,36 +229,31 @@ release, and leave is sent when the pointer changes recipients. Prepaint scopes
 and retained context keep input ownership with the same surface as its paint.
 No application-specific timeline policy belongs here.
 
-- Dynamic textures (longbridge/gpui-fast#86), ours to change until upstream
-  takes them:
-  `gpui` exports `DynamicTexture`, `DynamicTextureId`,
-  `DynamicTexturePlatform`, `set_dynamic_texture_platform` and `Window`
-  gains `create_dynamic_texture`, `update_dynamic_texture`,
-  `paint_dynamic_texture` and `remove_dynamic_texture`. Streaming content —
-  video, remote desktop — changes every frame, and upstream's only path for
-  pixels is the atlas, where each frame's upload reallocates tiles and
-  invalidates the glyphs sharing them. The handle keeps its fields private and
-  the id only exposes the atlas-index mapping the renderer crates need to
-  resolve a sprite; the trait and its installer exist so the platform crates
-  can register their backends, and everything else in
-  `fast::dynamic_textures` is `pub(crate)`; without calling the new methods,
-  an app observes no difference in what GPUI draws.
+- Dynamic textures on `feat/dynamic-texture-0.1.14`: `gpui` exports
+  `DynamicTexture`, `DynamicTextureId` and `DynamicTextureParams`, and `Window`
+  gains `update_dynamic_texture`, `paint_dynamic_texture` and
+  `drop_dynamic_texture`. `DynamicTexture::new(size)` allocates a stable ID;
+  callers retain an `Arc<DynamicTexture>`, upload BGRA bytes to its atlas entry,
+  and paint it through the ordinary sprite path. Dropping the handle releases
+  the atlas entry. This is the API used by streaming video and remote desktop.
 
-  Content rendered on the window renderer's device can use
-  `WgpuContext::create_dynamic_texture` instead of an intermediate image.
-  Its `WgpuDynamicTexture` owner provides `render` and `paint`: the producer
-  submits on the shared queue, then the ordinary sprite pipeline samples
-  that same texture, with no upload or transfer copy. A successful write
-  refreshes the window and advances the content version for retained views
-  and scroll-layer tiles.
+  Upstream later introduced an independent external-texture implementation with
+  `DynamicTexture::new_gpu`, renderer-owned GPU handles and different `Window`
+  method signatures. That is not compatible with the established `Arc` lifetime
+  and byte-upload API. Syncs therefore keep the atlas-backed implementation and
+  remove upstream's duplicate module, platform installer and renderer hooks;
+  subsequent upstream fixes must be ported only where they apply to the atlas
+  path. In particular, partial tile invalidation must recognize
+  `AtlasTextureKind::DynamicTexture` as well as other atlas-backed changes.
 
-  Each context owns its texture lookup table; clones share it, while a new
-  device starts with an empty table. The owning handle removes its entry
-  and retires its core metadata on drop. GPU objects never enter the global
-  upload platform, so this ownership works on browser WebGPU and WebGL as
-  well as native wgpu. The existing Metal upload backend and its installer
-  are unchanged; CPU updates refuse GPU-written metadata. A native Metal
-  producer interface is outside this extension.
+- `scheduler`'s `Clock::utc_now` and `TestClock::set_utc_now` use
+  `SystemTime` (exported next to `Instant`, both from `web_time`) instead of
+  `chrono::DateTime<Utc>`, which leaves `chrono` (RUSTSEC-2026-0543,
+  unmaintained) out of every GPUI application's dependencies. It lives in
+  `scheduler`'s `fast::clock` and `gpui`'s `fast::clock`. Upstream makes the
+  same change in [zed#67089](https://github.com/zed-industries/zed/pull/67089);
+  the sync that brings it keeps upstream's lines in `clock.rs` and
+  `platform_scheduler.rs` and deletes both `fast/clock.rs` files.
 
 When the check fails, move the change into a `fast/` module and leave a hook
 behind that names it; use `git diff <import_commit> -- <file>` to see what
