@@ -1,14 +1,14 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "reqwest-client"
-version = "0.1.14"
+name = "gpui-fast-reqwest-client"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/reqwest-client/0.1.14/reqwest_client/"
+documentation = "https://docs.rs/gpui-fast-reqwest-client/0.1.20/reqwest_client/"
 description = "reqwest_client: GPUI with gpui-fast rendering and layout optimizations"
 autoexamples = false
 autobenches = false
@@ -34,8 +34,8 @@ version = "1.0"
 version = "0.3.34"
 
 [dependencies.http_client]
-package = "http-client"
-version = "^0.1.14"
+package = "gpui-fast-http-client"
+version = "^0.1.20"
 path = "../http_client"
 
 [dependencies.log]
@@ -60,12 +60,12 @@ version = "0.12.15-zed"
 
 [dependencies.gpui_util]
 package = "gpui-fast-util"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_util"
 
 [target."cfg(not(target_family = \"wasm\"))".dependencies.http_client_tls]
-package = "http-client-tls"
-version = "^0.1.14"
+package = "gpui-fast-http-client-tls"
+version = "^0.1.20"
 path = "../http_client_tls"
 
 [lints.rust.unexpected_cfgs]

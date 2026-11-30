@@ -1,23 +1,20 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "http-client-tls"
-version = "0.1.14"
+name = "gpui-fast-http-client-tls"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/http-client-tls/0.1.14/http_client_tls/"
+documentation = "https://docs.rs/gpui-fast-http-client-tls/0.1.20/http_client_tls/"
 description = "http_client_tls: GPUI with gpui-fast rendering and layout optimizations"
 autoexamples = false
 autobenches = false
 autotests = false
 authors = ["Longbridge"]
 include = ["/src/**", "/resources/**", "/build.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE"]
-
-[features]
-test-support = []
 
 [lib]
 path = "src/http_client_tls.rs"

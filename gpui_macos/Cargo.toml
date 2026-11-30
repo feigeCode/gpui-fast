@@ -1,14 +1,14 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
 name = "gpui-fast-macos"
-version = "0.1.14"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/gpui-fast-macos/0.1.14/gpui_macos/"
+documentation = "https://docs.rs/gpui-fast-macos/0.1.20/gpui_macos/"
 description = "gpui_macos: GPUI with gpui-fast rendering and layout optimizations"
 autoexamples = false
 autobenches = false
@@ -32,7 +32,7 @@ screen-capture = ["gpui/screen-capture", "dep:objc2-core-media", "dep:objc2-scre
 [dependencies.gpui]
 default-features = false
 package = "gpui-fast"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui"
 
 [target."cfg(target_os = \"macos\")".dependencies.accesskit]
@@ -49,8 +49,8 @@ version = "1.0.86"
 version = "0.6"
 
 [target."cfg(target_os = \"macos\")".dependencies.collections]
-version = "^0.1.14"
-package = "collections"
+version = "^0.1.20"
+package = "gpui-fast-collections"
 path = "../collections"
 
 [target."cfg(target_os = \"macos\")".dependencies.core-foundation]
@@ -78,12 +78,12 @@ version = "0.3.34"
 
 [target."cfg(target_os = \"macos\")".dependencies.gpui_apple]
 package = "gpui-fast-apple"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_apple"
 
 [target."cfg(target_os = \"macos\")".dependencies.gpui_util]
 package = "gpui-fast-util"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_util"
 
 [target."cfg(target_os = \"macos\")".dependencies.image]
@@ -105,36 +105,31 @@ version = "0.6"
 [target."cfg(target_os = \"macos\")".dependencies.objc2-app-kit]
 version = "0.3.2"
 default-features = false
-features = ["NSAlert", "NSAppearance", "NSApplication", "NSButton", "NSCell", "NSColor", "NSControl", "NSCursor", "NSDocumentController", "NSDragging", "NSDraggingItem", "NSEvent", "NSGraphics", "NSImage", "NSMenu", "NSMenuItem", "NSOpenPanel", "NSPanel", "NSPasteboard", "NSResponder", "NSRunningApplication", "NSSavePanel", "NSScreen", "NSScroller", "NSTrackingArea", "NSView", "NSVisualEffectView", "NSWindow", "NSWorkspace", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers"]
+features = ["NSAlert", "NSAppearance", "NSApplication", "NSButton", "NSCell", "NSColor", "NSControl", "NSCursor", "NSDocumentController", "NSDragging", "NSDraggingItem", "NSEvent", "NSGraphics", "NSImage", "NSMenu", "NSMenuItem", "NSOpenPanel", "NSPanel", "NSPasteboard", "NSResponder", "NSRunningApplication", "NSSavePanel", "NSScreen", "NSScroller", "NSTrackingArea", "NSView", "NSVisualEffectView", "NSWindow", "NSWorkspace", "block2", "objc2-core-foundation", "objc2-quartz-core", "objc2-uniform-type-identifiers"]
 
 [target."cfg(target_os = \"macos\")".dependencies.objc2-core-graphics]
-version = "=0.3.2"
+version = "0.3.2"
 default-features = false
 features = ["CGDirectDisplay", "CGColor", "objc2"]
 
 [target."cfg(target_os = \"macos\")".dependencies.objc2-core-media]
-version = "=0.3.2"
+version = "0.3.2"
 default-features = false
 features = ["CMSampleBuffer", "objc2-core-video"]
 optional = true
 
 [target."cfg(target_os = \"macos\")".dependencies.objc2-core-video]
-version = "=0.3.2"
+version = "0.3.2"
 default-features = false
 features = ["CVBuffer", "CVImageBuffer", "CVHostTime"]
 
 [target."cfg(target_os = \"macos\")".dependencies.objc2-foundation]
-version = "=0.3.2"
+version = "0.3.2"
 default-features = false
 features = ["NSArray", "NSAttributedString", "NSBundle", "NSCoder", "NSData", "NSDate", "NSDictionary", "NSEnumerator", "NSError", "NSGeometry", "NSNull", "NSObjCRuntime", "NSObject", "NSProcessInfo", "NSRange", "NSRunLoop", "NSSet", "NSString", "NSURL", "NSValue", "objc2-core-foundation", "std"]
 
-[target."cfg(target_os = \"macos\")".dependencies.objc2-quartz-core]
-version = "=0.3.2"
-default-features = false
-features = ["std", "CALayer", "CAMetalDisplayLink", "CAMetalLayer", "objc2-metal"]
-
 [target."cfg(target_os = \"macos\")".dependencies.objc2-screen-capture-kit]
-version = "=0.3.2"
+version = "0.3.2"
 default-features = false
 features = ["block2", "dispatch2", "objc2-core-graphics", "objc2-core-media", "SCShareableContent", "SCStream", "std"]
 optional = true
@@ -156,13 +151,17 @@ version = "0.12.1"
 version = "0.6"
 
 [target."cfg(target_os = \"macos\")".dependencies.scheduler]
-package = "scheduler"
-version = "^0.1.14"
+package = "gpui-fast-scheduler"
+version = "^0.1.20"
 path = "../scheduler"
 
 [target."cfg(target_os = \"macos\")".dependencies.semver]
 version = "1.0"
 features = ["serde"]
+
+[target."cfg(target_os = \"macos\")".dependencies.serde_json]
+version = "1.0.144"
+features = ["preserve_order", "raw_value"]
 
 [target."cfg(target_os = \"macos\")".dependencies.smallvec]
 version = "1.6"

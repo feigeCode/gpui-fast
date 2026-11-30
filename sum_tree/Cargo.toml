@@ -1,7 +1,7 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "sum-tree"
-version = "0.1.14"
+name = "gpui-fast-sum-tree"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
@@ -9,7 +9,7 @@ description = "sum_tree: GPUI with gpui-fast rendering and layout optimizations"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/sum-tree/0.1.14/sum_tree/"
+documentation = "https://docs.rs/gpui-fast-sum-tree/0.1.20/sum_tree/"
 autoexamples = false
 autobenches = false
 autotests = false
@@ -28,8 +28,8 @@ version = "0.9.2"
 version = "1.8"
 
 [dependencies.ztracing]
-package = "ztracing"
-version = "^0.1.14"
+package = "gpui-fast-ztracing"
+version = "^0.1.20"
 path = "../ztracing"
 
 [dependencies.tracing]

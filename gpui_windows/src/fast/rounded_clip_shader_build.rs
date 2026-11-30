@@ -25,14 +25,26 @@ pub fn stage() {
 }
 
 pub fn source(original: &str, alpha: &str) -> String {
-    let mut source = original.replace("#include \"alpha_correction.hlsl\"", alpha);
+    // Windows checkouts may use CRLF; the patterns below are written with LF.
+    let original = original.replace("\r\n", "\n");
+    let alpha = alpha.replace("\r\n", "\n");
+    let mut source = original.replace("#include \"alpha_correction.hlsl\"", &alpha);
+    // Scenes drawn without the opaque pre-pass (rounded clip content, layer
+    // tiles) set `global_pad.x`: their quad pass draws opaque rectangles too.
+    let cull = "    if (is_opaque_rectangle(quad)) {\n        QuadFragmentInput culled";
+    assert!(source.contains(cull), "upstream quad_vertex opaque cull");
+    source = source.replacen(
+        cull,
+        "    if (global_pad.x == 0u && is_opaque_rectangle(quad)) {\n        QuadFragmentInput culled",
+        1,
+    );
     for name in [
         "quad_fragment",
         "shadow_fragment",
         "underline_fragment",
         "monochrome_sprite_fragment",
         "polychrome_sprite_fragment",
-        "path_sprite_fragment",
+        "path_tile_fragment",
         "subpixel_sprite_fragment",
     ] {
         let start = source
@@ -68,7 +80,7 @@ pub fn source(original: &str, alpha: &str) -> String {
                 result.push_str(&format!(
                     "return fast_clip_color({}, input.position.xy, {});",
                     &rest[start + 7..end],
-                    name == "path_sprite_fragment"
+                    name == "path_tile_fragment"
                 ));
                 rest = &rest[end + 1..];
             }
@@ -86,9 +98,7 @@ struct FastRoundedClip {{
 }};
 float fast_rounded_clip_coverage(float2 position, FastRoundedClip shape) {{
   float2 extent = shape.bounds.zw - shape.bounds.xy;
-  // A missing or malformed clip shape must not erase the whole layer on
-  // drivers that fail to read the auxiliary clipping texture.
-  if (extent.x <= 0 || extent.y <= 0) return 1.0;
+  if (extent.x <= 0 || extent.y <= 0) return 0;
   float2 local = position - shape.bounds.xy;
   float distance = max(max(-local.x, -local.y), max(local.x - extent.x, local.y - extent.y));
   [unroll] for (uint corner = 0; corner < 4; ++corner) {{
@@ -107,15 +117,13 @@ float fast_rounded_clip_coverage(float2 position, FastRoundedClip shape) {{
   return clamp(0.5f - distance, 0.0f, 1.0f);
 }}
 Texture2D<float4> fast_clip_shapes : register(t15);
-cbuffer FastClipParams : register(b2) {{
-  uint fast_clip_enabled;
-  uint fast_clip_count;
-  uint2 fast_clip_pad;
-}};
+cbuffer FastClipParams : register(b2) {{ uint fast_clip_enabled; uint3 fast_clip_pad; }};
 float fast_clip_coverage(float2 position) {{
-    if (fast_clip_enabled == 0 || fast_clip_count == 0) return 1.0;
+    if (fast_clip_enabled == 0) return 1.0;
+    uint width = 0, count = 0;
+    fast_clip_shapes.GetDimensions(width, count);
     float coverage = 1.0;
-    [loop] for (uint index = 0; index < fast_clip_count; ++index) {{
+    [loop] for (uint index = 0; index < count; ++index) {{
         FastRoundedClip shape;
         shape.bounds = fast_clip_shapes.Load(int3(0, index, 0));
         shape.horizontal = fast_clip_shapes.Load(int3(1, index, 0));

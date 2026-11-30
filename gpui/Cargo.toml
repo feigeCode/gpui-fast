@@ -1,9 +1,8 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
 name = "gpui-fast"
-version = "0.1.14"
+version = "0.1.20"
 edition = "2024"
-authors = ["Nathan Sobo <nathan@zed.dev>", "Longbridge"]
 description = "gpui: GPUI with gpui-fast rendering and layout optimizations"
 repository = "https://github.com/feigeCode/gpui-fast"
 publish = ["crates-io"]
@@ -13,9 +12,10 @@ readme = "README.md"
 keywords = ["desktop", "gui", "immediate"]
 categories = ["gui"]
 autobenches = false
-documentation = "https://docs.rs/gpui-fast/0.1.14/gpui/"
+documentation = "https://docs.rs/gpui-fast/0.1.20/gpui/"
 autoexamples = false
 autotests = false
+authors = ["Longbridge"]
 include = ["/src/**", "/resources/**", "/build.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/NOTICE"]
 
 [features]
@@ -45,8 +45,9 @@ parking = "2.0.0"
 ttf-parser = "0.25"
 seahash = "4.1"
 waker-fn = "1.2.0"
-lyon = "1.0"
+lyon_path = "1.0.19"
 pin-project = "1.1.10"
+tiny-skia-path = "0.12"
 
 [dependencies.accesskit]
 version = "0.24.0"
@@ -65,14 +66,14 @@ version = "0.3"
 version = "2.6.0"
 
 [dependencies.collections]
-version = "^0.1.14"
-package = "collections"
+version = "^0.1.20"
+package = "gpui-fast-collections"
 path = "../collections"
 
 [dependencies.bench_metrics]
 optional = true
-package = "bench-metrics"
-version = "^0.1.14"
+package = "gpui-fast-bench-metrics"
+version = "^0.1.20"
 path = "../bench_metrics"
 
 [dependencies.criterion]
@@ -96,17 +97,17 @@ optional = true
 
 [dependencies.gpui_macros]
 package = "gpui-fast-macros"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_macros"
 
 [dependencies.gpui_shared_string]
 package = "gpui-fast-shared-string"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_shared_string"
 
 [dependencies.http_client]
-package = "http-client"
-version = "^0.1.14"
+package = "gpui-fast-http-client"
+version = "^0.1.20"
 path = "../http_client"
 
 [dependencies.icu_segmenter]
@@ -124,6 +125,9 @@ version = "0.3.19"
 
 [dependencies.itertools]
 version = "0.14.0"
+
+[dependencies.jiff]
+version = "1.0"
 
 [dependencies.log]
 version = "0.4"
@@ -144,11 +148,6 @@ version = "1.12.0"
 features = ["attr-macro"]
 optional = true
 
-[dependencies.chrono]
-version = "0.4"
-default-features = true
-features = ["std", "serde"]
-
 [dependencies.profiling]
 version = "1"
 
@@ -166,23 +165,24 @@ default-features = true
 features = ["std", "perf"]
 
 [dependencies.refineable]
-package = "refineable"
-version = "^0.1.14"
+package = "gpui-fast-refineable"
+version = "^0.1.20"
 path = "../refineable"
 
 [dependencies.scheduler]
-package = "scheduler"
-version = "^0.1.14"
+package = "gpui-fast-scheduler"
+version = "^0.1.20"
 path = "../scheduler"
 
 [dependencies.resvg]
-version = "0.46.0"
+version = "0.49"
 default-features = false
 features = ["text", "system-fonts", "memmap-fonts", "raster-images"]
 
 [dependencies.usvg]
-version = "0.46.0"
+version = "0.49"
 default-features = false
+features = ["svgz"]
 
 [dependencies.schemars]
 version = "1.0"
@@ -213,12 +213,12 @@ version = "0.28"
 features = ["derive"]
 
 [dependencies.sum_tree]
-package = "sum-tree"
-version = "^0.1.14"
+package = "gpui-fast-sum-tree"
+version = "^0.1.20"
 path = "../sum_tree"
 
 [dependencies.taffy]
-version = "=0.15.0"
+version = "0.15.0"
 default-features = false
 features = ["std", "taffy_tree", "flexbox", "grid", "block_layout", "float_layout", "content_size"]
 
@@ -230,7 +230,7 @@ version = "1.10"
 
 [dependencies.gpui_util]
 package = "gpui-fast-util"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_util"
 
 [dependencies.hdrhistogram]
@@ -274,11 +274,11 @@ version = "0.33"
 optional = true
 
 [target."cfg(any(target_os = \"macos\", target_os = \"linux\", target_os = \"windows\", target_os = \"ios\"))".dependencies.dioxus-cli-config]
-version = "=0.7.10"
+version = "0.7.10"
 optional = true
 
 [target."cfg(any(target_os = \"macos\", target_os = \"linux\", target_os = \"windows\", target_os = \"ios\"))".dependencies.dioxus-devtools-types]
-version = "=0.7.10"
+version = "0.7.10"
 optional = true
 
 [target."cfg(any(target_os = \"macos\", target_os = \"linux\", target_os = \"windows\", target_os = \"ios\"))".dependencies.smol]
@@ -286,7 +286,7 @@ version = "2.0"
 optional = true
 
 [target."cfg(any(target_os = \"macos\", target_os = \"linux\", target_os = \"windows\", target_os = \"ios\"))".dependencies.subsecond]
-version = "=0.7.10"
+version = "0.7.10"
 optional = true
 
 [target."cfg(target_family = \"wasm\")".dependencies.getrandom]
@@ -297,12 +297,16 @@ features = ["wasm_js"]
 version = "1.1"
 features = ["serde", "js"]
 
+[target."cfg(target_family = \"wasm\")".dependencies.jiff]
+version = "1.0"
+features = ["js"]
+
 [target."cfg(any(target_os = \"macos\", target_os = \"ios\"))".dependencies.objc2-core-foundation]
-version = "=0.3.2"
+version = "0.3.2"
 default-features = false
 
 [target."cfg(any(target_os = \"macos\", target_os = \"ios\"))".dependencies.objc2-core-video]
-version = "=0.3.2"
+version = "0.3.2"
 default-features = false
 features = ["CVBuffer", "CVImageBuffer", "CVPixelBuffer"]
 

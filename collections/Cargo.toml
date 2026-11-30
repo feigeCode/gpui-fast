@@ -1,7 +1,7 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "collections"
-version = "0.1.14"
+name = "gpui-fast-collections"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
@@ -9,7 +9,7 @@ description = "collections: GPUI with gpui-fast rendering and layout optimizatio
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/collections/0.1.14/collections/"
+documentation = "https://docs.rs/gpui-fast-collections/0.1.20/collections/"
 autoexamples = false
 autobenches = false
 autotests = false
@@ -33,7 +33,7 @@ version = "2.1.0"
 
 [dependencies.gpui_util]
 package = "gpui-fast-util"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_util"
 
 [lints.rust.unexpected_cfgs]

@@ -1,7 +1,7 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "refineable"
-version = "0.1.14"
+name = "gpui-fast-refineable"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
@@ -9,7 +9,7 @@ description = "refineable: GPUI with gpui-fast rendering and layout optimization
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/refineable/0.1.14/refineable/"
+documentation = "https://docs.rs/gpui-fast-refineable/0.1.20/refineable/"
 autoexamples = false
 autobenches = false
 autotests = false
@@ -23,8 +23,8 @@ test = false
 name = "refineable"
 
 [dependencies.derive_refineable]
-package = "derive-refineable"
-version = "^0.1.14"
+package = "gpui-fast-derive-refineable"
+version = "^0.1.20"
 path = "../refineable/derive_refineable"
 
 [lints.rust.unexpected_cfgs]

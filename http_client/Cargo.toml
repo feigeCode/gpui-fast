@@ -1,7 +1,7 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "http-client"
-version = "0.1.14"
+name = "gpui-fast-http-client"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
@@ -9,7 +9,7 @@ description = "http_client: GPUI with gpui-fast rendering and layout optimizatio
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/http-client/0.1.14/http_client/"
+documentation = "https://docs.rs/gpui-fast-http-client/0.1.20/http_client/"
 autoexamples = false
 autobenches = false
 autotests = false

@@ -4,7 +4,7 @@ name = "gpui-pre-zlog"
 version = "0.3.126"
 license = "Apache-2.0"
 edition = "2024"
-description = "zlog under the gpui-pre name GPUI Kit pins; forwards to it."
+description = "gpui-fast-zlog under the gpui-pre name GPUI Kit pins; forwards to it."
 repository = "https://github.com/feigeCode/gpui-fast"
 
 [lib]
@@ -16,6 +16,6 @@ doctest = false
 default = []
 
 [dependencies.gpui_fast]
-package = "zlog"
+package = "gpui-fast-zlog"
 path = "../zlog"
 default-features = false

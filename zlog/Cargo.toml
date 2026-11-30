@@ -1,14 +1,14 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "zlog"
-version = "0.1.14"
+name = "gpui-fast-zlog"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/zlog/0.1.14/zlog/"
+documentation = "https://docs.rs/gpui-fast-zlog/0.1.20/zlog/"
 description = "zlog: GPUI with gpui-fast rendering and layout optimizations"
 autoexamples = false
 autobenches = false
@@ -25,8 +25,8 @@ name = "zlog"
 default = []
 
 [dependencies.collections]
-version = "^0.1.14"
-package = "collections"
+version = "^0.1.20"
+package = "gpui-fast-collections"
 path = "../collections"
 
 [dependencies.chrono]

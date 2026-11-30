@@ -399,7 +399,7 @@ fn request(
     key: u64,
     children: &[crate::LayoutId],
 ) -> crate::LayoutId {
-    engine.request_layout(Some(key), crate::Style::default(), px(14.), 1., children)
+    engine.request_layout(Some(key), &crate::Style::default(), px(14.), 1., children)
 }
 
 /// A parent requested again with the child another parent took from it
@@ -734,14 +734,6 @@ fn changed_text_measuring_the_same_leaves_its_layout_alone() {
 /// and as wide as it is allowed, and painted as a quad.
 struct MeasuredLeaf {
     height: Rc<Cell<f32>>,
-}
-
-impl IntoElement for MeasuredLeaf {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
 }
 
 impl crate::Element for MeasuredLeaf {

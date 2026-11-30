@@ -1,14 +1,14 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "path"
-version = "0.1.14"
+name = "gpui-fast-path"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/path/0.1.14/path/"
+documentation = "https://docs.rs/gpui-fast-path/0.1.20/path/"
 description = "path: GPUI with gpui-fast rendering and layout optimizations"
 autoexamples = false
 autobenches = false

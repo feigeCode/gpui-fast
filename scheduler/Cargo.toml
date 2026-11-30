@@ -1,14 +1,14 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "scheduler"
-version = "0.1.14"
+name = "gpui-fast-scheduler"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/scheduler/0.1.14/scheduler/"
+documentation = "https://docs.rs/gpui-fast-scheduler/0.1.20/scheduler/"
 description = "scheduler: GPUI with gpui-fast rendering and layout optimizations"
 autoexamples = false
 autobenches = false
@@ -30,11 +30,6 @@ version = "4.7"
 
 [dependencies.backtrace]
 version = "0.3"
-
-[dependencies.chrono]
-version = "0.4"
-default-features = false
-features = ["std", "serde", "now", "wasmbind"]
 
 [dependencies.flume]
 version = "0.12"

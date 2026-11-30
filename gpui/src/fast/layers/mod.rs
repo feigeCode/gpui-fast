@@ -130,6 +130,7 @@ pub(crate) fn active(window: &Window, cx: &App) -> bool {
         && !window.refreshing
         && !cx.has_active_drag()
         && !crate::fast::a11y::stale(&window.a11y)
+        && !window.fonts_stale()
         && !window.is_inspector_picking(cx)
 }
 
@@ -159,4 +160,22 @@ impl Window {
         self.fast_layers.layers.clear();
         self.refresh();
     }
+}
+
+/// `Window::paint_layer`'s body: a layer over `bounds`, the device pixels the
+/// layer covers (fast keeps upstream's layer bounds for its scroll layers), or
+/// none when the layer is clipped away.
+pub(crate) fn paint_layer<R>(
+    window: &mut Window,
+    bounds: Option<crate::Bounds<crate::ScaledPixels>>,
+    f: impl FnOnce(&mut Window) -> R,
+) -> R {
+    if let Some(bounds) = bounds {
+        window.next_frame.scene.push_layer(bounds);
+    }
+    let result = f(window);
+    if bounds.is_some() {
+        window.next_frame.scene.pop_layer();
+    }
+    result
 }

@@ -1,7 +1,7 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
-name = "derive-refineable"
-version = "0.1.14"
+name = "gpui-fast-derive-refineable"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
@@ -9,7 +9,7 @@ description = "derive_refineable: GPUI with gpui-fast rendering and layout optim
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/derive-refineable/0.1.14/derive_refineable/"
+documentation = "https://docs.rs/gpui-fast-derive-refineable/0.1.20/derive_refineable/"
 autoexamples = false
 autobenches = false
 autotests = false

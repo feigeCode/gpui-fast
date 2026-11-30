@@ -1,14 +1,14 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
 name = "gpui-fast-linux"
-version = "0.1.14"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/gpui-fast-linux/0.1.14/gpui_linux/"
+documentation = "https://docs.rs/gpui-fast-linux/0.1.20/gpui_linux/"
 description = "gpui_linux: GPUI with gpui-fast rendering and layout optimizations"
 autoexamples = false
 autobenches = false
@@ -46,8 +46,8 @@ version = "1.0.86"
 version = "1"
 
 [target."cfg(any(target_os = \"linux\", target_os = \"freebsd\"))".dependencies.collections]
-version = "^0.1.14"
-package = "collections"
+version = "^0.1.20"
+package = "gpui-fast-collections"
 path = "../collections"
 
 [target."cfg(any(target_os = \"linux\", target_os = \"freebsd\"))".dependencies.futures]
@@ -56,24 +56,24 @@ version = "0.3.34"
 [target."cfg(any(target_os = \"linux\", target_os = \"freebsd\"))".dependencies.gpui]
 default-features = false
 package = "gpui-fast"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui"
 
 [target."cfg(any(target_os = \"linux\", target_os = \"freebsd\"))".dependencies.gpui_util]
 package = "gpui-fast-util"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_util"
 
 [target."cfg(any(target_os = \"linux\", target_os = \"freebsd\"))".dependencies.gpui_wgpu]
 optional = true
 features = ["font-kit"]
 package = "gpui-fast-wgpu"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_wgpu"
 
 [target."cfg(any(target_os = \"linux\", target_os = \"freebsd\"))".dependencies.http_client]
-package = "http-client"
-version = "^0.1.14"
+package = "gpui-fast-http-client"
+version = "^0.1.20"
 path = "../http_client"
 
 [target."cfg(any(target_os = \"linux\", target_os = \"freebsd\"))".dependencies.libc]

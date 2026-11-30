@@ -4,7 +4,7 @@ name = "gpui-pre-sum-tree"
 version = "0.3.126"
 license = "Apache-2.0"
 edition = "2024"
-description = "sum-tree under the gpui-pre name GPUI Kit pins; forwards to it."
+description = "gpui-fast-sum-tree under the gpui-pre name GPUI Kit pins; forwards to it."
 repository = "https://github.com/feigeCode/gpui-fast"
 
 [lib]
@@ -16,6 +16,6 @@ doctest = false
 test-support = ["gpui_fast/test-support"]
 
 [dependencies.gpui_fast]
-package = "sum-tree"
+package = "gpui-fast-sum-tree"
 path = "../sum_tree"
 default-features = false

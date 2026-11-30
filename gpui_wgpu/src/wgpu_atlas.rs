@@ -1,5 +1,5 @@
 // Modified by Longbridge for gpui-fast.
-// Modified for gpui-fast releases: adapted to wgpu =30.0.1.
+// Modified for gpui-fast releases: adapted to wgpu 30.0.1.
 use anyhow::{Context as _, Result};
 use etagere::{BucketedAtlasAllocator, size2};
 use gpui::{

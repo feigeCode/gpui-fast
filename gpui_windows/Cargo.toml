@@ -1,14 +1,14 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
 name = "gpui-fast-windows"
-version = "0.1.14"
+version = "0.1.20"
 edition = "2024"
 publish = ["crates-io"]
 license = "Apache-2.0"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/gpui-fast-windows/0.1.14/gpui_windows/"
+documentation = "https://docs.rs/gpui-fast-windows/0.1.20/gpui_windows/"
 description = "gpui_windows: GPUI with gpui-fast rendering and layout optimizations"
 autoexamples = false
 autobenches = false
@@ -26,12 +26,6 @@ default = ["gpui/default"]
 test-support = ["gpui/test-support"]
 screen-capture = ["gpui/screen-capture", "scap"]
 
-[dependencies.gpui]
-default-features = false
-package = "gpui-fast"
-version = "^0.1.14"
-path = "../gpui"
-
 [target."cfg(target_os = \"windows\")".dependencies]
 windows-numerics = "0.3"
 
@@ -46,8 +40,8 @@ version = "0.34"
 version = "1.0.86"
 
 [target."cfg(target_os = \"windows\")".dependencies.collections]
-version = "^0.1.14"
-package = "collections"
+version = "^0.1.20"
+package = "gpui-fast-collections"
 path = "../collections"
 
 [target."cfg(target_os = \"windows\")".dependencies.dunce]
@@ -59,9 +53,15 @@ version = "0.2"
 [target."cfg(target_os = \"windows\")".dependencies.futures]
 version = "0.3.34"
 
+[target."cfg(target_os = \"windows\")".dependencies.gpui]
+default-features = false
+package = "gpui-fast"
+version = "^0.1.20"
+path = "../gpui"
+
 [target."cfg(target_os = \"windows\")".dependencies.gpui_util]
 package = "gpui-fast-util"
-version = "^0.1.14"
+version = "^0.1.20"
 path = "../gpui_util"
 
 [target."cfg(target_os = \"windows\")".dependencies.image]
@@ -89,8 +89,8 @@ features = ["std", "std_rng", "os_rng"]
 version = "0.6"
 
 [target."cfg(target_os = \"windows\")".dependencies.scheduler]
-package = "scheduler"
-version = "^0.1.14"
+package = "gpui-fast-scheduler"
+version = "^0.1.20"
 path = "../scheduler"
 
 [target."cfg(target_os = \"windows\")".dependencies.smallvec]

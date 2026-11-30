@@ -1,14 +1,14 @@
 # Modified by Longbridge for gpui-fast publication.
 [package]
 name = "gpui-fast-shared-string"
-version = "0.1.14"
+version = "0.1.20"
 publish = ["crates-io"]
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/feigeCode/gpui-fast"
 homepage = "https://github.com/feigeCode/gpui-fast"
 readme = "README.md"
-documentation = "https://docs.rs/gpui-fast-shared-string/0.1.14/gpui_shared_string/"
+documentation = "https://docs.rs/gpui-fast-shared-string/0.1.20/gpui_shared_string/"
 description = "gpui_shared_string: GPUI with gpui-fast rendering and layout optimizations"
 autoexamples = false
 autobenches = false
