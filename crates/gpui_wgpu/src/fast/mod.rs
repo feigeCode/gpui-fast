@@ -7,11 +7,15 @@
 //! call to it. The logic itself — data structures, algorithms, bookkeeping,
 //! tests — is written here, one file per topic.
 
+pub(crate) mod atlas;
 pub(crate) mod bind_groups;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod composition;
+pub(crate) mod emoji_fonts;
 pub(crate) mod frame;
 pub(crate) mod globals;
 pub(crate) mod layers;
 pub(crate) mod pass_state;
 pub(crate) mod rounded_clip;
+pub(crate) mod surface_format;
+pub(crate) mod synthetic_italic;

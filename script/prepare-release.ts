@@ -21,8 +21,14 @@ function snapshotName(name: string): string {
   return "gpui-pre-" + name.replace(/^gpui_/, "").replaceAll("_", "-");
 }
 
+// Upstream pins some registry crates exactly. gpui-pre publishes them as caret
+// requirements, so ours must match or both cores cannot share one lockfile.
+function compatible(requirement: string): string {
+  return requirement.replace(/^=\s*/, "");
+}
+
 export function dependency(key: string, input: any, workspace: Manifest, config: ReleaseConfig, version: string, crate?: string): any {
-  if (typeof input === "string") return input;
+  if (typeof input === "string") return compatible(input);
   let value = structuredClone(input);
   if (value.workspace) {
     delete value.workspace;
@@ -33,6 +39,7 @@ export function dependency(key: string, input: any, workspace: Manifest, config:
     value = { ...inherited, ...value };
     if (features.length) value.features = features;
   }
+  if (typeof value.version === "string") value.version = compatible(value.version);
   if ("path" in value) {
     delete value.path;
     Object.assign(value, config.crates.includes(key)
@@ -45,7 +52,7 @@ export function dependency(key: string, input: any, workspace: Manifest, config:
     }
   }
   if ("git" in value) {
-    if (key === "wgpu") value.version = config.wgpu_version;
+    if (key === "wgpu") value.version = compatible(config.wgpu_version);
     if (!value.version) {
       if (key !== "proptest" && !(crate === "http_client" && key === "async-tar")) throw new Error(`${key}: Git dependency has no registry version`);
       value.version = "1";
@@ -123,7 +130,14 @@ export function prepare(config: ReleaseConfig, version: string, dest = DEST): vo
     const source = resolve(ROOT, "crates", name);
     const target = resolve(dest, name);
     const leaf = name.split("/").pop()!; // subdir crates publish under their leaf name
-    cpSync(source, target, { recursive: true });
+    // A published child crate must be generated independently of its parent;
+    // copying the parent afterwards must not restore the child's source manifest.
+    const nested = config.crates.filter(other => other.startsWith(name + "/"))
+      .map(other => resolve(ROOT, "crates", other));
+    cpSync(source, target, {
+      recursive: true,
+      filter: path => !nested.some(child => path === child || path.startsWith(child + sep)),
+    });
     const manifest = readToml(resolve(source, "Cargo.toml"));
     const pkg = manifest.package;
     Object.assign(pkg, {
@@ -246,9 +260,7 @@ export function prepare(config: ReleaseConfig, version: string, dest = DEST): vo
     const target = resolve(dest, name);
     mkdirSync(target, { recursive: true });
     const leafName = spec.forwards.split("/").pop()!;
-    const fastPackage = spec.forwards.includes("/")
-      ? leafName.replaceAll("_", "-")
-      : fastName(spec.forwards);
+    const fastPackage = fastName(leafName);
     // `default` only forwards when the target crate has a default feature to
     // receive it (leaf crates like gpui_util have no feature table at all).
     const featureTable: Record<string, string[]> = { ...spec.features };

@@ -21,6 +21,7 @@ use windows::Win32::{
         DirectManipulation::{DIRECTMANIPULATION_INERTIA, DIRECTMANIPULATION_RUNNING},
         Gdi::ValidateRect,
     },
+    UI::WindowsAndMessaging::IsWindow,
 };
 
 /// How long a touchpad contact keeps Direct Manipulation updating before its gesture starts.
@@ -81,6 +82,13 @@ impl FrameRequest {
         }
     }
 
+    /// Starts scheduling after the window is added to the worker's tracked list.
+    pub(crate) fn start(&self) {
+        // A creation-time request may have woken the worker before registration.
+        self.pending.store(true, Ordering::Release);
+        self.wake.request();
+    }
+
     pub(crate) fn take(&self) -> bool {
         self.pending.swap(false, Ordering::AcqRel)
     }
@@ -117,9 +125,33 @@ pub(crate) fn frame_wake(coordinator: &DrawCoordinator) -> Arc<FrameWake> {
 pub(crate) fn take_request(hwnd: HWND, request: &FrameRequest) -> bool {
     #[cfg(test)]
     crate::fast::native_tests::before_frame_request(hwnd);
-    #[cfg(not(test))]
-    let _ = hwnd;
-    request.take()
+    // The main thread may destroy a window while the VSync thread still holds its handle;
+    // skip it instead of letting the caller call RedrawWindow on an invalid HWND.
+    request.take() && unsafe { IsWindow(Some(hwnd)) }.as_bool()
+}
+
+/// A gap longer than this between frames means the worker woke from idle.
+const IDLE_GAP: std::time::Duration = std::time::Duration::from_millis(40);
+
+thread_local! {
+    static LAST_FRAME: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+}
+
+/// Waits for the VSync that paces the next frame on the VSync worker thread.
+///
+/// A worker woken from idle draws at once: DWM has nothing queued for the window, so the
+/// Present lands at the next composition anyway, while `DwmFlush` after an idle period tends
+/// to return early and fall back to sleeping a full interval. Frames that follow closely stay
+/// on VSync, so continuous animation cannot spin.
+pub(crate) fn next(vsync: &crate::vsync::VSyncProvider) -> gpui::FrameRequestSource {
+    let idle = LAST_FRAME.get().is_none_or(|at| at.elapsed() > IDLE_GAP);
+    let source = if idle {
+        gpui::FrameRequestSource::LocalSchedule
+    } else {
+        vsync.wait_for_vsync()
+    };
+    LAST_FRAME.set(Some(Instant::now()));
+    source
 }
 
 pub(crate) fn stop_vsync(stop: Arc<AtomicBool>, coordinator: &DrawCoordinator) {
@@ -229,6 +261,27 @@ mod tests {
         thread,
         time::Duration,
     };
+
+    #[test]
+    fn window_registration_schedules_initial_frame() {
+        for (requested, consumed) in [(false, false), (true, false), (true, true)] {
+            let wake = Arc::new(FrameWake::default());
+            let request = FrameRequest::new(wake.clone());
+            if requested {
+                request.request();
+                assert!(wake.wait(&AtomicBool::new(false), true));
+            }
+            if consumed {
+                assert!(request.take());
+            }
+            request.start();
+            assert!(*wake.pending.lock());
+            assert!(wake.wait(&AtomicBool::new(false), true));
+            assert!(request.take());
+            assert!(!request.take());
+            assert!(!*wake.pending.lock());
+        }
+    }
 
     #[test]
     fn requests_coalesce_without_invalidating_other_windows() {

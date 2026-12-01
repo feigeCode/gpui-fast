@@ -297,17 +297,14 @@ impl A11y {
         self.debug.capture_node_info(&self.nodes.node_info);
         update
     }
-
-    pub(crate) fn debug_tree_json(&self) -> Option<String> {
-        self.debug.to_json()
-    }
 }
 
 /// Builder API for synthetic children. See the docs for
 /// [`Element::a11y_synthetic_children`].
 pub struct A11ySubtreeBuilder<'a> {
     parent_id: NodeId,
-    nodes: &'a mut A11yNodeBuilder,
+    pub(crate) nodes: &'a mut A11yNodeBuilder,
+    pub(crate) fast: crate::fast::a11y::SyntheticParent,
     /// Provenance of the real element whose `a11y_synthetic_children` is
     /// running.
     #[cfg(debug_assertions)]
@@ -319,6 +316,7 @@ impl<'a> A11ySubtreeBuilder<'a> {
         Self {
             parent_id,
             nodes,
+            fast: crate::fast::a11y::SyntheticParent::default(),
             #[cfg(debug_assertions)]
             creator: debug::NodeCreator::default(),
         }
@@ -349,6 +347,7 @@ impl<'a> A11ySubtreeBuilder<'a> {
     /// in which case the node is discarded.
     pub fn push_child(&mut self, id: NodeId, node: accesskit::Node) -> bool {
         let pushed = self.nodes.push_leaf(id, node);
+        crate::fast::a11y::SyntheticParent::leaf(&mut self.fast, id, pushed);
         #[cfg(debug_assertions)]
         if pushed {
             self.nodes.record_node_info(
@@ -366,6 +365,7 @@ impl<'a> A11ySubtreeBuilder<'a> {
 
     /// A mutable reference to the parent node.
     pub fn parent_node(&mut self) -> &mut accesskit::Node {
+        crate::fast::a11y::SyntheticParent::lend(&mut self.fast, self.nodes);
         self.nodes
             .current_node_mut()
             .expect("A11ySubtreeBuilder exists only while its element's node is on the stack")
@@ -373,20 +373,20 @@ impl<'a> A11ySubtreeBuilder<'a> {
 }
 
 pub(crate) struct A11yNodeBuilder {
-    ids_stack: SmallVec<[NodeId; 16]>,
+    pub(crate) ids_stack: SmallVec<[NodeId; 16]>,
     pub(crate) nodes_stack: SmallVec<[accesskit::Node; 16]>,
     /// This is the exact type required by accesskit, so we can't just make it a
     /// `HashMap<NodeId, Node>` to remove the need for `seen_ids`
     pub(crate) all_nodes: Vec<(NodeId, accesskit::Node)>,
-    seen_ids: FxHashSet<NodeId>,
+    pub(crate) seen_ids: FxHashSet<NodeId>,
     /// The node that GPUI considers focused. Note that this may be different to
     /// what is reported to accesskit - see [`Self::active_descendant`]
-    focus: Option<NodeId>,
+    pub(crate) focus: Option<NodeId>,
     /// If a node calls `.aria_active_descendant()`, AND an ancestor is focused,
     /// override it as the focused node. This supports the "active descendant"
     /// pattern, which allows a focused container to act as if a descendant is
     /// focused.
-    active_descendant: Option<NodeId>,
+    pub(crate) active_descendant: Option<NodeId>,
     #[cfg(debug_assertions)]
     pub(crate) node_info: FxHashMap<NodeId, debug::NodeDebugInfo>,
     pub(crate) fast: crate::fast::a11y::A11yLog,

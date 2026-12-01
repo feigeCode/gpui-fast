@@ -41,7 +41,6 @@ use gpui::{
 use parking_lot::{RwLock, RwLockUpgradableReadGuard};
 use pathfinder_geometry::{
     rect::{RectF, RectI},
-    transform2d::Transform2F,
     vector::Vector2F,
 };
 use smallvec::SmallVec;
@@ -63,10 +62,10 @@ const kCGImageAlphaOnly: u32 = 7;
 pub struct AppleTextSystem(RwLock<AppleTextSystemState>);
 
 #[derive(Clone, PartialEq, Eq, Hash)]
-struct FontKey {
+pub(crate) struct FontKey {
     font_family: SharedString,
     font_features: FontFeatures,
-    font_fallbacks: Option<FontFallbacks>,
+    pub(crate) font_fallbacks: Option<FontFallbacks>,
 }
 
 struct AppleTextSystemState {
@@ -77,7 +76,9 @@ struct AppleTextSystemState {
     font_ids_by_postscript_name: HashMap<String, FontId>,
     font_ids_by_font_key: HashMap<FontKey, SmallVec<[FontId; 4]>>,
     postscript_names_by_font_id: HashMap<FontId, String>,
+    italics: crate::fast::synthetic_italic::Italics,
     sized_fonts: crate::fast::text_system::SizedFonts,
+    color_bitmap_fonts: crate::fast::color_bitmap_fonts::ColorBitmapFonts,
 }
 
 impl AppleTextSystem {
@@ -91,7 +92,9 @@ impl AppleTextSystem {
             font_ids_by_postscript_name: HashMap::default(),
             font_ids_by_font_key: HashMap::default(),
             postscript_names_by_font_id: HashMap::default(),
+            italics: crate::fast::synthetic_italic::Italics::default(),
             sized_fonts: crate::fast::text_system::SizedFonts::default(),
+            color_bitmap_fonts: crate::fast::color_bitmap_fonts::ColorBitmapFonts::default(),
         }))
     }
 }
@@ -163,7 +166,7 @@ impl PlatformTextSystem for AppleTextSystem {
 
             let candidate_properties = candidates
                 .iter()
-                .map(|font_id| lock.fonts[font_id.0].properties())
+                .map(|font_id| crate::fast::font_traits::properties(&lock.fonts[font_id.0]))
                 .collect::<SmallVec<[_; 4]>>();
 
             let ix = font_kit::matching::find_best_match(
@@ -175,7 +178,13 @@ impl PlatformTextSystem for AppleTextSystem {
                 },
             )?;
 
-            let font_id = candidates[ix];
+            let base = candidates[ix];
+            let state = &mut *lock;
+            let font_id = state.italics.select(
+                &mut state.fonts,
+                base,
+                crate::fast::synthetic_italic::requested(font.style),
+            );
             lock.font_selections.insert(font.clone(), font_id);
             Ok(font_id)
         }
@@ -280,6 +289,10 @@ impl AppleTextSystemState {
             })
             .collect::<Result<Vec<_>>>()?;
         self.memory_source.add_fonts(fonts.into_iter())?;
+        crate::fast::font_fallbacks::forget_cascades(
+            &mut self.font_selections,
+            &mut self.font_ids_by_font_key,
+        );
         Ok(())
     }
 
@@ -300,33 +313,12 @@ impl AppleTextSystemState {
         for font in family.fonts() {
             let mut font = font.load()?;
 
-            apply_features_and_fallbacks(&mut font, features, fallbacks)?;
-            // This block contains a precautionary fix to guard against loading fonts
-            // that might cause panics due to `.unwrap()`s up the chain.
-            {
-                // We use the 'm' character for text measurements in various spots
-                // (e.g., the editor). However, at time of writing some of those usages
-                // will panic if the font has no 'm' glyph.
-                //
-                // Therefore, we check up front that the font has the necessary glyph.
-                let has_m_glyph = font.glyph_for_char('m').is_some();
-
-                // HACK: The 'Segoe Fluent Icons' font does not have an 'm' glyph,
-                // but we need to be able to load it for rendering Windows icons in
-                // the Storybook (on macOS).
-                let is_segoe_fluent_icons = font.full_name() == "Segoe Fluent Icons";
-
-                if !has_m_glyph && !is_segoe_fluent_icons {
-                    // I spent far too long trying to track down why a font missing the 'm'
-                    // character wasn't loading. This log statement will hopefully save
-                    // someone else from suffering the same fate.
-                    log::warn!(
-                        "font '{}' has no 'm' character and was not loaded",
-                        font.full_name()
-                    );
-                    continue;
-                }
-            }
+            let fast_app_fallbacks = crate::fast::font_fallbacks::AppFallbacks::new(
+                &self.memory_source,
+                fallbacks,
+                &font,
+            );
+            apply_features_and_fallbacks(&mut font, features, fallbacks, &fast_app_fallbacks)?;
 
             // We've seen a number of panics in production caused by calling font.properties()
             // which unwraps a downcast to CFNumber. This is an attempt to avoid the panic,
@@ -355,7 +347,6 @@ impl AppleTextSystemState {
                     font.full_name(),
                     font.postscript_name(),
                 );
-                continue;
             }
 
             let Some(postscript_name) = font.postscript_name() else {
@@ -388,6 +379,11 @@ impl AppleTextSystemState {
             self.postscript_names_by_font_id
                 .insert(font_id, postscript_name);
             self.fonts.push(font);
+            crate::fast::color_bitmap_fonts::ColorBitmapFonts::note(
+                &mut self.color_bitmap_fonts,
+                font_id,
+                &self.fonts[font_id.0],
+            );
         }
         Ok(font_ids)
     }
@@ -416,11 +412,22 @@ impl AppleTextSystemState {
                 .push(font_kit::font::Font::from_core_graphics_font(
                     requested_font.copy_to_CGFont(),
                 ));
+            crate::fast::color_bitmap_fonts::ColorBitmapFonts::note(
+                &mut self.color_bitmap_fonts,
+                font_id,
+                &self.fonts[font_id.0],
+            );
             font_id
         }
     }
 
     fn is_emoji(&self, font_id: FontId) -> bool {
+        if crate::fast::color_bitmap_fonts::ColorBitmapFonts::contains(
+            &self.color_bitmap_fonts,
+            font_id,
+        ) {
+            return true;
+        }
         self.postscript_names_by_font_id
             .get(&font_id)
             .is_some_and(|postscript_name| {
@@ -430,7 +437,10 @@ impl AppleTextSystemState {
 
     fn raster_bounds(&self, params: &RenderGlyphParams) -> Result<Bounds<DevicePixels>> {
         let font = &self.fonts[params.font_id.0];
-        let scale = Transform2F::from_scale(params.scale_factor);
+        let scale = crate::fast::synthetic_italic::raster_transform(
+            params.scale_factor,
+            self.italics.contains(params.font_id),
+        );
         let bounds: Bounds<DevicePixels> = bounds_from_rect_i(font.raster_bounds(
             params.glyph_id.0,
             params.font_size.into(),
@@ -514,19 +524,23 @@ impl AppleTextSystemState {
                 cx.set_should_smooth_fonts(true);
                 cx.set_gray_fill_color(luminance, 1.0);
             } else {
+                #[cfg(target_os = "macos")]
+                crate::fast::text_system::smooth_undilated(&cx, font_smoothing_allowed_by_user());
                 cx.set_gray_fill_color(0.0, 1.0);
             }
-            self.fonts[params.font_id.0]
-                .native_font()
-                .clone_with_font_size(f32::from(params.font_size) as CGFloat)
-                .draw_glyphs(
-                    &[params.glyph_id.0 as CGGlyph],
-                    &[CGPoint::new(
-                        (subpixel_shift.x / params.scale_factor) as CGFloat,
-                        (subpixel_shift.y / params.scale_factor) as CGFloat,
-                    )],
-                    cx,
-                );
+            crate::fast::synthetic_italic::sized(
+                &self.fonts[params.font_id.0],
+                f32::from(params.font_size).into(),
+                self.italics.contains(params.font_id),
+            )
+            .draw_glyphs(
+                &[params.glyph_id.0 as CGGlyph],
+                &[CGPoint::new(
+                    (subpixel_shift.x / params.scale_factor) as CGFloat,
+                    (subpixel_shift.y / params.scale_factor) as CGFloat,
+                )],
+                cx,
+            );
 
             if params.is_emoji {
                 // Convert from RGBA with premultiplied alpha to BGRA with straight alpha.
@@ -542,6 +556,7 @@ impl AppleTextSystemState {
     fn layout_line(&mut self, text: &str, font_size: Pixels, font_runs: &[FontRun]) -> LineLayout {
         // Construct the attributed string, converting UTF8 ranges to UTF16 ranges.
         let mut string = CFMutableAttributedString::new();
+        let mut italic_ranges = Vec::new(); // crate::fast::synthetic_italic fallback runs
         let mut max_ascent = 0.0f32;
         let mut max_descent = 0.0f32;
 
@@ -562,6 +577,12 @@ impl AppleTextSystemState {
                 string.replace_str(&CFString::new(text_run), CFRange::init(utf16_start, 0));
                 let utf16_end = string.char_len();
 
+                crate::fast::synthetic_italic::record_range(
+                    &mut italic_ranges,
+                    utf16_start..utf16_end,
+                    &self.fonts[run.font_id.0],
+                    self.italics.contains(run.font_id),
+                );
                 let length = utf16_end - utf16_start;
                 let cf_range = CFRange::init(utf16_start, length);
                 let font = &self.fonts[run.font_id.0];
@@ -585,6 +606,7 @@ impl AppleTextSystemState {
                             run.font_id,
                             font,
                             font_size,
+                            self.italics.contains(run.font_id),
                         ),
                     );
                 }
@@ -606,7 +628,13 @@ impl AppleTextSystemState {
                     .downcast::<CTFont>()
                     .unwrap()
             };
-            let font_id = self.id_for_native_font(font);
+            let base = self.id_for_native_font(font);
+            let italic = run
+                .string_indices()
+                .first()
+                .is_some_and(|i| italic_ranges.iter().any(|r| r.contains(i)));
+            let synthesize = italic && !self.is_emoji(base);
+            let font_id = self.italics.select(&mut self.fonts, base, synthesize); // crate::fast::synthetic_italic
 
             let glyphs = match runs.last_mut() {
                 Some(run) if run.font_id == font_id => &mut run.glyphs,

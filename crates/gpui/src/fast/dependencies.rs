@@ -624,6 +624,10 @@ pub(crate) struct EntityAccessLog {
 }
 
 impl EntityAccessLog {
+    pub(crate) fn update_generation(&self) -> u64 {
+        self.update_generation
+    }
+
     /// How many accesses the log holds.
     fn len(&self) -> usize {
         self.access_log.borrow().len()
@@ -668,6 +672,12 @@ impl EntityAccessLog {
 }
 
 impl EntityMap {
+    /// Whether `entity_id` has not been released. A leased entity is alive,
+    /// though its slot is empty while it is leased.
+    pub(crate) fn is_alive(&self, entity_id: EntityId) -> bool {
+        self.ref_counts.read().counts.contains_key(entity_id)
+    }
+
     /// Marks where the access log stands as a boundary between stretches.
     pub(crate) fn mark_access_boundary(&mut self) {
         let log = &mut self.access_log;
@@ -1188,8 +1198,7 @@ pub(crate) fn merge_sorted<T: Ord + Copy>(a: &Rc<[T]>, b: &Rc<[T]>) -> Rc<[T]> {
 /// `states` once each, at the earliest version read, so that a change in
 /// between still counts.
 ///
-/// A subtree reads a handful at most, so repeats are found by looking back
-/// rather than hashing; one that reads none shares `none`.
+/// A subtree that reads none shares `none`.
 fn dedup_states(
     states: &[(StateVersion, u64)],
     none: &Rc<[(StateVersion, u64)]>,
@@ -1200,18 +1209,17 @@ fn dedup_states(
     unique_states(states)
 }
 
-/// `states` once each, at the earliest version read.
+/// `states` once each, at the earliest version read, in the order first read.
+///
+/// Repeats are found by hashing: a subtree's reads include those of every
+/// subtree nested in it, and looking back over them is quadratic.
 fn unique_states(states: &[(StateVersion, u64)]) -> Rc<[(StateVersion, u64)]> {
-    let mut unique: Vec<(StateVersion, u64)> = Vec::with_capacity(states.len());
-    for state in states {
-        if !unique
-            .iter()
-            .any(|(version, _)| version.ptr() == state.0.ptr())
-        {
-            unique.push(state.clone());
-        }
-    }
-    unique.into()
+    let mut seen = FxHashSet::with_capacity_and_hasher(states.len(), Default::default());
+    states
+        .iter()
+        .filter(|(version, _)| seen.insert(version.id()))
+        .cloned()
+        .collect()
 }
 
 impl RenderDependencies {
@@ -1260,6 +1268,31 @@ impl RenderDependencies {
         }
     }
 
+    /// These dependencies without the entities that have been released,
+    /// which cannot change any more.
+    pub(crate) fn without_released_entities(mut self, cx: &App) -> Self {
+        if self
+            .entities
+            .iter()
+            .all(|entity| cx.entities.is_alive(*entity))
+        {
+            return self;
+        }
+        self.entities = self
+            .entities
+            .iter()
+            .copied()
+            .filter(|entity| cx.entities.is_alive(*entity))
+            .collect();
+        self
+    }
+
+    /// Whether these dependencies hold the very list of entities `other`
+    /// holds, as a union with nothing new to add leaves it.
+    pub(crate) fn shares_entities_with(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.entities, &other.entities)
+    }
+
     /// Both sets of dependencies at once, as of the earlier generation, so
     /// that a change either would have seen is still seen.
     pub(crate) fn union(&self, other: &Self) -> Self {
@@ -1286,5 +1319,36 @@ impl RenderDependencies {
             updates: self.updates.min(other.updates),
             writes: self.writes.union(&other.writes),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{StateVersion, unique_states};
+
+    #[test]
+    fn unique_states_keeps_each_state_once_at_its_first_read_in_order() {
+        let (a, b, c) = (
+            StateVersion::default(),
+            StateVersion::default(),
+            StateVersion::default(),
+        );
+        // First read in an order other than the one they were made in.
+        let mut log = vec![(c.clone(), c.get()), (a.clone(), a.get())];
+        a.bump();
+        c.bump();
+        log.extend([
+            (a.clone(), a.get()),
+            (b.clone(), b.get()),
+            (c.clone(), c.get()),
+            (a.clone(), a.get()),
+        ]);
+
+        let unique: Vec<(usize, u64)> = unique_states(&log)
+            .iter()
+            .map(|(version, read_at)| (version.id(), *read_at))
+            .collect();
+        assert_eq!(unique, vec![(c.id(), 0), (a.id(), 0), (b.id(), 0)]);
+        assert!(unique_states(&[]).is_empty());
     }
 }

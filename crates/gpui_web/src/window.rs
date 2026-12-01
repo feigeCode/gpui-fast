@@ -67,8 +67,8 @@ pub(crate) struct WebWindowInner {
     pub(crate) last_physical_size: Cell<(u32, u32)>,
     pub(crate) notify_scale: Cell<bool>,
     pub(crate) is_composing: Cell<bool>,
-    /// Set while `show_virtual_keyboard` blur/focus-cycles the hidden input.
-    /// The cycle is a keyboard-visibility hint, not a real activity change;
+    /// Set while the hidden input is refocused to show or hide the keyboard.
+    /// That is a keyboard-visibility hint, not a real activity change;
     /// letting the focus/blur listeners report it would re-enter GPUI
     /// synchronously from inside an input dispatch, and a `RefCell`
     /// double-borrow panic on wasm never unwinds, wedging the app.
@@ -141,7 +141,6 @@ impl WebWindow {
         Ok(canvas)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         _handle: AnyWindowHandle,
         _params: WindowParams,
@@ -291,25 +290,11 @@ impl WebWindow {
             let dpr_f32 = dpr as f32;
 
             let (physical_width, physical_height, logical_width, logical_height) =
-                if inner.has_device_pixel_support {
-                    let size: web_sys::ResizeObserverSize = entry
-                        .device_pixel_content_box_size()
-                        .get(0)
-                        .unchecked_into();
-                    let pw = size.inline_size() as u32;
-                    let ph = size.block_size() as u32;
-                    let lw = pw as f64 / dpr;
-                    let lh = ph as f64 / dpr;
-                    (pw, ph, lw as f32, lh as f32)
-                } else {
-                    // Safari fallback: use contentRect (always CSS px).
-                    let rect = entry.content_rect();
-                    let lw = rect.width() as f32;
-                    let lh = rect.height() as f32;
-                    let pw = (lw as f64 * dpr).round() as u32;
-                    let ph = (lh as f64 * dpr).round() as u32;
-                    (pw, ph, lw, lh)
-                };
+                crate::fast::canvas_size::observed_sizes(
+                    &entry,
+                    dpr,
+                    inner.has_device_pixel_support,
+                );
 
             let scale_changed = inner.notify_scale.replace(false);
             let prev = inner.last_physical_size.get();
@@ -741,9 +726,10 @@ impl PlatformWindow for WebWindow {
         style
             .set_property("width", &format!("{}px", f32::from(size.width)))
             .ok();
-        style
-            .set_property("height", &format!("{}px", f32::from(size.height)))
-            .ok();
+        self.inner
+            .viewport
+            .borrow_mut()
+            .set_canvas_height(&self.inner.canvas, &format!("{}px", f32::from(size.height)));
     }
 
     fn scale_factor(&self) -> f32 {
@@ -790,7 +776,7 @@ impl PlatformWindow for WebWindow {
         if !self.inner.touch_input {
             return;
         }
-        self.inner.ime_mirror.set_virtual_keyboard_enabled(false);
+        self.inner.set_virtual_keyboard_enabled(false);
         // Restart the browser input session without a software keyboard, but
         // keep receiving hardware keys that can move the caret back into an
         // editable region. GPUI focus, not this DOM element, owns their target.
@@ -1025,7 +1011,9 @@ impl PlatformWindow for WebWindow {
         self.inner.state.borrow().renderer.gpu_specs()
     }
 
-    fn update_ime_position(&self, _bounds: Bounds<Pixels>) {}
+    fn update_ime_position(&self, bounds: Bounds<Pixels>) {
+        crate::fast::ime_position::move_to_caret(&self.inner, bounds);
+    }
 
     fn request_decorations(&self, _decorations: WindowDecorations) {}
 
