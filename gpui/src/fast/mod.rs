@@ -1,4 +1,3 @@
-// Modified by Longbridge for gpui-fast.
 //! Everything gpui-fast adds to GPUI lives under this module.
 //!
 //! The rest of this crate is kept as close to upstream GPUI (Zed's
@@ -21,6 +20,7 @@ pub(crate) mod clock;
 pub(crate) mod composition;
 pub(crate) mod dependencies;
 pub(crate) mod dispatch;
+pub(crate) mod drop_guard;
 pub(crate) mod em_metrics;
 pub(crate) mod global_id;
 pub(crate) mod glyphs;

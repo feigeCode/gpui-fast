@@ -1,11 +1,10 @@
-// Modified by Longbridge for gpui-fast.
 use scheduler::Instant;
 use std::{
     any::{TypeId, type_name},
     cell::{Cell, Ref, RefCell, RefMut},
     ffi::OsString,
     marker::PhantomData,
-    mem::{self, DropGuard},
+    mem,
     ops::{Deref, DerefMut},
     path::{Path, PathBuf},
     rc::{Rc, Weak},
@@ -3806,7 +3805,7 @@ impl HttpClient for NullHttpClient {
 
 /// A mutable reference to an entity owned by GPUI
 pub struct GpuiBorrow<'a, T> {
-    guard: DropGuard<(Lease<T>, &'a mut App), fn((Lease<T>, &'a mut App))>,
+    guard: crate::fast::drop_guard::DropGuard<(Lease<T>, &'a mut App), fn((Lease<T>, &'a mut App))>,
 }
 
 impl<'a, T: 'static> GpuiBorrow<'a, T> {
@@ -3814,7 +3813,7 @@ impl<'a, T: 'static> GpuiBorrow<'a, T> {
         app.start_update();
         let lease = app.entities.lease(&inner);
         Self {
-            guard: DropGuard::new((lease, app), |(lease, app)| {
+            guard: crate::fast::drop_guard::DropGuard::new((lease, app), |(lease, app)| {
                 app.notify(lease.id);
                 app.entities.end_lease(lease);
                 app.finish_update();
